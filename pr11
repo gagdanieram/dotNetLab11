@@ -1,0 +1,543 @@
+a.	Controllers/ServiceApiController.cs
+
+using SmartCampusPortal.DAL;
+using SmartCampusPortal.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Web;
+using System.Web.Http;
+
+namespace SmartCampusPortal.Controllers
+{
+    public class ServiceApiController : ApiController
+    {
+        ServiceRequestDAL dal = new ServiceRequestDAL();
+
+        // GET: api/ServiceApi
+        [HttpGet]
+        public IHttpActionResult GetRequests()
+        {
+            return Ok(dal.GetAll());
+        }
+
+        // POST: api/ServiceApi
+        [HttpPost]
+        public IHttpActionResult CreateRequest(
+            ServiceRequest request)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            dal.Insert(request);
+
+            return Ok("Service request created successfully");
+        }
+
+        // PUT: api/ServiceApi/UpdateStatus/1
+        [HttpPut]
+        [Route("api/ServiceApi/UpdateStatus/{id:int}")]
+        public IHttpActionResult UpdateStatus(
+            int id, [FromBody] string status)
+        {
+            dal.UpdateStatus(id, status);
+
+            return Ok("Status updated successfully");
+        }
+    }
+}
+
+b.	Controllers/ServiceRequestController.cs
+
+using SmartCampusPortal.DAL;
+using SmartCampusPortal.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Web;
+using System.Web.Mvc;
+
+namespace SmartCampusPortal.Controllers
+{
+    public class ServiceRequestController : Controller
+    {
+        ServiceRequestDAL dal = new ServiceRequestDAL();
+
+        // GET: ServiceRequest
+        public ActionResult Index()
+        {
+            return View(dal.GetAll());
+        }
+
+        // GET: ServiceRequest/Create
+        public ActionResult Create()
+        {
+            return View();
+        }
+
+        // POST: ServiceRequest/Create
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult Create(ServiceRequest request)
+        {
+            if (ModelState.IsValid)
+            {
+                dal.Insert(request);
+
+                return RedirectToAction("Index");
+            }
+
+            return View(request);
+        }
+
+        // GET: ServiceRequest/UpdateStatus/1
+        public ActionResult UpdateStatus(int id)
+        {
+            ViewBag.RequestId = id;
+
+            return View();
+        }
+
+        // POST: ServiceRequest/UpdateStatus
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult UpdateStatus(int id, string status)
+        {
+            dal.UpdateStatus(id, status);
+
+            return RedirectToAction("Index");
+        }
+    }
+}
+
+c.	DAL/ServiceRequestDAL.cs
+
+using SmartCampusPortal.Models;
+using System;
+using System.Collections.Generic;
+using System.Configuration;
+using System.Data.SqlClient;
+using System.Linq;
+using System.Web;
+
+namespace SmartCampusPortal.DAL
+{
+    public class ServiceRequestDAL
+    {
+        private readonly string cs =
+           ConfigurationManager.ConnectionStrings[
+               "CampusConnection"].ConnectionString;
+
+        // Get all requests
+        public List<ServiceRequest> GetAll()
+        {
+            List<ServiceRequest> list =
+                new List<ServiceRequest>();
+
+            using (SqlConnection con = new SqlConnection(cs))
+            {
+                string query = "SELECT * FROM ServiceRequests";
+
+                SqlCommand cmd = new SqlCommand(query, con);
+
+                con.Open();
+
+                SqlDataReader dr = cmd.ExecuteReader();
+
+                while (dr.Read())
+                {
+                    list.Add(new ServiceRequest
+                    {
+                        RequestId = Convert.ToInt32(
+                            dr["RequestId"]),
+
+                        StudentName = dr["StudentName"].ToString(),
+
+                        Department = dr["Department"].ToString(),
+
+                        ServiceType = dr["ServiceType"].ToString(),
+
+                        Description = dr["Description"].ToString(),
+
+                        Priority = dr["Priority"].ToString(),
+
+                        Status = dr["Status"].ToString(),
+
+                        RequestDate = Convert.ToDateTime(
+                            dr["RequestDate"])
+                    });
+                }
+            }
+
+            return list;
+        }
+
+        // Insert new request
+        public void Insert(ServiceRequest request)
+        {
+            using (SqlConnection con = new SqlConnection(cs))
+            {
+                string query = @"
+                    INSERT INTO ServiceRequests
+                    (StudentName, Department, ServiceType,
+                     Description, Priority, Status)
+                    VALUES
+                    (@StudentName, @Department, @ServiceType,
+                     @Description, @Priority, @Status)";
+
+                SqlCommand cmd = new SqlCommand(query, con);
+
+                cmd.Parameters.AddWithValue(
+                    "@StudentName", request.StudentName);
+
+                cmd.Parameters.AddWithValue(
+                    "@Department", request.Department);
+
+                cmd.Parameters.AddWithValue(
+                    "@ServiceType", request.ServiceType);
+
+                cmd.Parameters.AddWithValue(
+                    "@Description", request.Description);
+
+                cmd.Parameters.AddWithValue(
+                    "@Priority", request.Priority);
+
+                cmd.Parameters.AddWithValue(
+                    "@Status", "Pending");
+
+                con.Open();
+
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        // Update request status
+        public void UpdateStatus(int id, string status)
+        {
+            using (SqlConnection con = new SqlConnection(cs))
+            {
+                string query = @"
+                    UPDATE ServiceRequests
+                    SET Status = @Status
+                    WHERE RequestId = @RequestId";
+
+                SqlCommand cmd = new SqlCommand(query, con);
+
+                cmd.Parameters.AddWithValue("@Status", status);
+
+                cmd.Parameters.AddWithValue("@RequestId", id);
+
+                con.Open();
+
+                cmd.ExecuteNonQuery();
+            }
+        }
+    }
+}
+
+d.	Models/ServiceRequest.cs
+
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using System.Web;
+
+namespace SmartCampusPortal.Models
+{
+    public class ServiceRequest
+    {
+        public int RequestId { get; set; }
+
+        [Required]
+        public string StudentName { get; set; }
+
+        [Required]
+        public string Department { get; set; }
+
+        [Required]
+        public string ServiceType { get; set; }
+
+        [Required]
+        public string Description { get; set; }
+
+        public string Priority { get; set; }
+
+        public string Status { get; set; }
+
+        public DateTime RequestDate { get; set; }
+    }
+}
+e.	Views/ServiceRequest/Index.cshtml
+
+@model IEnumerable<SmartCampusPortal.Models.ServiceRequest>
+@using System.Linq
+
+<h2>Smart Campus Service Portal</h2>
+<p>Manage and track campus service requests.</p>
+
+@{
+    var total = Model.Count();
+    var pending = Model.Count(x => x.Status == "Pending");
+    var inProgress = Model.Count(x => x.Status == "In Progress");
+    var completed = Model.Count(x => x.Status == "Completed");
+
+    var itSupport = Model.Count(x => x.ServiceType == "IT Support");
+    var library = Model.Count(x => x.ServiceType == "Library");
+    var maintenance = Model.Count(x => x.ServiceType == "Maintenance");
+    var transport = Model.Count(x => x.ServiceType == "Transport");
+}
+
+<table border="1" cellpadding="8" cellspacing="0" style="width: 50%; border-collapse: collapse; text-align: center;">
+    <tr style="background-color: #e8f0fe;">
+        <th style="width: 25%;">Total Requests</th>
+        <th style="width: 25%;">Pending</th>
+        <th style="width: 25%;">In Progress</th>
+        <th style="width: 25%;">Completed</th>
+    </tr>
+    <tr>
+        <td style="vertical-align: middle;"><h2 style="margin: 0;">@total</h2></td>
+        <td style="vertical-align: middle;"><h2 style="margin: 0;">@pending</h2></td>
+        <td style="vertical-align: middle;"><h2 style="margin: 0;">@inProgress</h2></td>
+        <td style="vertical-align: middle;"><h2 style="margin: 0;">@completed</h2></td>
+    </tr>
+</table>
+
+<br />
+
+<h3>Requests by Service Type</h3>
+
+<table border="1" cellpadding="8" cellspacing="0" style="width: 50%; border-collapse: collapse; text-align: center;">
+    <tr style="background-color: #e8f0fe;">
+        <th style="width: 25%;">IT Support</th>
+        <th style="width: 25%;">Library</th>
+        <th style="width: 25%;">Maintenance</th>
+        <th style="width: 25%;">Transport</th>
+    </tr>
+    <tr>
+        <td style="vertical-align: middle;"><h2 style="margin: 0;">@itSupport</h2></td>
+        <td style="vertical-align: middle;"><h2 style="margin: 0;">@library</h2></td>
+        <td style="vertical-align: middle;"><h2 style="margin: 0;">@maintenance</h2></td>
+        <td style="vertical-align: middle;"><h2 style="margin: 0;">@transport</h2></td>
+    </tr>
+</table>
+
+<br />
+
+<p>
+    @Html.ActionLink("Create New Request", "Create")
+</p>
+
+<hr />
+
+<h3>All Service Requests</h3>
+
+<table border="1" cellpadding="10" cellspacing="0" width="75%">
+    <tr style="background-color: #e8f0fe;">
+        <th>Request ID</th>
+        <th>Student Name</th>
+        <th>Department</th>
+        <th>Service Type</th>
+        <th>Description</th>
+        <th>Priority</th>
+        <th>Status</th>
+        <th>Date</th>
+        <th>Action</th>
+    </tr>
+
+    @foreach (var item in Model)
+    {
+        <tr>
+            <td>@item.RequestId</td>
+            <td>@item.StudentName</td>
+            <td>@item.Department</td>
+            <td>@item.ServiceType</td>
+            <td>@item.Description</td>
+            <td>@item.Priority</td>
+            <td>@item.Status</td>
+            <td>@item.RequestDate.ToString("dd-MM-yyyy")</td>
+            <td>
+                <a href="@Url.Action("UpdateStatus", "ServiceRequest", new { id = item.RequestId })">
+                    Update Status
+                </a>
+            </td>
+        </tr>
+    }
+</table>
+
+f.	Views/ServiceRequest/Create.cshtml
+
+@model SmartCampusPortal.Models.ServiceRequest
+
+<h2>Create Campus Service Request</h2>
+
+<p>Fill in the following details to submit a campus service request.</p>
+
+<hr />
+
+@using (Html.BeginForm())
+{
+    @Html.AntiForgeryToken()
+
+    <table cellpadding="8">
+        <tr>
+            <td><strong>Student Name:</strong></td>
+            <td>
+                @Html.TextBoxFor(m => m.StudentName)
+                @Html.ValidationMessageFor(m => m.StudentName)
+            </td>
+        </tr>
+
+        <tr>
+            <td><strong>Department:</strong></td>
+            <td>
+                @Html.TextBoxFor(m => m.Department)
+                @Html.ValidationMessageFor(m => m.Department)
+            </td>
+        </tr>
+
+        <tr>
+            <td><strong>Service Type:</strong></td>
+            <td>
+                @Html.DropDownListFor(m => m.ServiceType,
+                         new SelectList(new[]
+                         {
+                        "IT Support",
+                        "Library",
+                        "Maintenance",
+                        "Transport"
+                         }),
+                         "-- Select Service --")
+                @Html.ValidationMessageFor(m => m.ServiceType)
+            </td>
+        </tr>
+
+        <tr>
+            <td><strong>Description:</strong></td>
+            <td>
+                @Html.TextAreaFor(m => m.Description,
+                         new { rows = 4, cols = 30 })
+                @Html.ValidationMessageFor(m => m.Description)
+            </td>
+        </tr>
+
+        <tr>
+            <td><strong>Priority:</strong></td>
+            <td>
+                @Html.DropDownListFor(m => m.Priority,
+                         new SelectList(new[]
+                         {
+                        "Low",
+                        "Medium",
+                        "High"
+                         }),
+                         "-- Select Priority --")
+                @Html.ValidationMessageFor(m => m.Priority)
+            </td>
+        </tr>
+
+        <tr>
+            <td></td>
+            <td>
+                <input type="submit" value="Submit Request" />
+            </td>
+        </tr>
+    </table>
+}
+
+<hr />
+
+<p>
+    @Html.ActionLink("Back to Dashboard", "Index")
+</p>
+
+
+g.	Views/ServiceRequest/UpdateStatus.cshtml
+
+<h2>Update Request Status</h2>
+
+<p>Change the status of the selected service request.</p>
+
+<hr />
+
+@using (Html.BeginForm("UpdateStatus", "ServiceRequest", FormMethod.Post))
+{
+    @Html.AntiForgeryToken()
+
+    <p>
+        <strong>Request ID:</strong> @ViewBag.RequestId
+    </p>
+
+    <input type="hidden" name="id" value="@ViewBag.RequestId" />
+
+    <p>
+        <strong>Select Status:</strong>
+    </p>
+
+    @Html.DropDownList("status",
+            new SelectList(new[]
+            {
+            "Pending",
+            "In Progress",
+            "Completed"
+                        }))
+
+    <br />
+    <br />
+
+    <input type="submit" value="Update Status" />
+}
+
+<hr />
+
+<p>
+    @Html.ActionLink("Back to Dashboard", "Index")
+</p>
+
+
+
+
+
+
+h.	App_Start/RouteConfig.cs
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Web;
+using System.Web.Mvc;
+using System.Web.Routing;
+
+namespace SmartCampusPortal
+{
+    public class RouteConfig
+    {
+        public static void RegisterRoutes(RouteCollection routes)
+        {
+            routes.IgnoreRoute("{resource}.axd/{*pathInfo}");
+
+            routes.MapRoute(
+                name: "Default",
+                url: "{controller}/{action}/{id}",
+                defaults: new { controller = "ServiceRequest", action = "Index", id = UrlParameter.Optional }
+            );
+        }
+    }
+}
+
+i.	dbo.ServiceRequests.sql
+
+CREATE TABLE [dbo].[ServiceRequests] (
+    [RequestId]   INT            IDENTITY (1, 1) NOT NULL,
+    [StudentName] NVARCHAR (100) NOT NULL,
+    [Department]  NVARCHAR (100) NOT NULL,
+    [ServiceType] NVARCHAR (50)  NOT NULL,
+    [Description] NVARCHAR (500) NOT NULL,
+    [Priority]    NVARCHAR (20)  DEFAULT ('Medium') NOT NULL,
+    [Status]      NVARCHAR (20)  DEFAULT ('Pending') NOT NULL,
+    [RequestDate] DATETIME       DEFAULT (getdate()) NOT NULL,
+    PRIMARY KEY CLUSTERED ([RequestId] ASC)
+);
+
